@@ -424,3 +424,417 @@ Stop the running application before executing:
 - Configure CI/CD using GitHub Actions.
 - Deploy the REST API to AWS.
 - Integrate Amazon RDS and Amazon CloudWatch.
+
+---
+
+# Assignment 4: Handling Request Parameters and Path Variables
+
+## Project Overview
+
+This assignment extends the existing Product REST API
+from Assignment 3 by introducing flexible product
+searches, multiple path variables, optional query
+parameters, partial updates, and input validation.
+
+The application follows a layered architecture that
+separates HTTP request handling, business logic,
+and database operations.
+
+## Technologies Used
+
+- Java 21
+- Spring Boot
+- Spring REST
+- Spring Data JPA
+- Hibernate
+- H2 In-Memory Database
+- Maven
+- IntelliJ IDEA
+- Git and GitHub
+- PowerShell and curl
+
+## Application Architecture
+
+Client
+|
+Controller Layer
+|
+Service Layer
+|
+Repository Layer
+|
+H2 Database
+
+The controller handles incoming HTTP requests.
+The service layer processes application logic.
+The repository communicates with the database.
+DTOs represent incoming partial update requests.
+
+## Project Structure
+
+```text
+com.example.productapi
+├── controller
+│   ├── ProductController.java
+│   └── OrderController.java
+├── dto
+│   └── ProductPatchRequest.java
+├── entity
+│   ├── Product.java
+│   └── CustomerOrder.java
+├── repository
+│   ├── ProductRepository.java
+│   └── OrderRepository.java
+├── service
+│   ├── ProductService.java
+│   └── OrderService.java
+├── OrderDataLoader.java
+└── ProductapiApplication.java
+```
+
+## Running the Application
+
+Compile the project:
+
+```powershell
+.\mvnw.cmd clean compile
+```
+
+Start the Spring Boot application:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+The application runs on:
+
+http://localhost:8080
+
+The H2 database is stored in memory.
+Product records are lost when the application stops.
+Sample customer orders are automatically loaded
+during application startup.
+
+## Existing CRUD Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /api/products | Retrieve all products |
+| GET | /api/products/{id} | Retrieve one product |
+| POST | /api/products | Create a product |
+| PUT | /api/products/{id} | Update a product |
+| DELETE | /api/products/{id} | Delete a product |
+
+## Create a Sample Product
+
+Before testing the product endpoints, create a product
+using the following Windows PowerShell command:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/products" -ContentType "application/json" -Body '{"name":"Laptop","category":"Electronics","price":799.99,"stockQuantity":10}'
+```
+
+The examples below assume that the returned product
+ID is 1. Substitute the actual ID if necessary.
+
+## Assignment 4 REST Endpoints
+
+### 1. Retrieve Product Category
+
+GET /api/products/{id}/category
+
+Returns only the category of the requested product.
+
+| Parameter | Location | Type | Required |
+|---|---|---|---|
+| id | Path | Long | Yes |
+
+Example:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/1/category"
+```
+
+Expected response:
+
+HTTP 200 OK
+
+```text
+Electronics
+```
+
+A nonexistent product returns HTTP 404 Not Found.
+
+### 2. Search Products
+
+GET /api/products/search
+
+Filters products by category and maximum price.
+Category matching is case-insensitive.
+
+| Parameter | Location | Type | Required | Default |
+|---|---|---|---|---|
+| category | Query | String | Yes | None |
+| maxPrice | Query | BigDecimal | No | 10000 |
+
+Example with both parameters:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/search?category=Electronics&maxPrice=1000"
+```
+
+Example using the optional parameter's default value:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/search?category=Electronics"
+```
+
+Validation failure example:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/search?category=Electronics&maxPrice=-50"
+```
+
+Expected response:
+
+HTTP 400 Bad Request
+
+```text
+maxPrice cannot be negative.
+```
+
+Missing or blank categories also return HTTP 400.
+A successful search with no matching products
+returns HTTP 200 with an empty JSON array.
+
+### 3. Retrieve a Customer Order
+
+GET /api/customers/{customerId}/orders/{orderId}
+
+Retrieves an order only when both the customer ID
+and order ID match a database record.
+
+| Parameter | Location | Type | Required |
+|---|---|---|---|
+| customerId | Path | Long | Yes |
+| orderId | Path | Long | Yes |
+
+Valid request:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/customers/1/orders/101"
+```
+
+Expected response:
+
+HTTP 200 OK
+
+```json
+{
+    "id": 101,
+    "customerId": 1,
+    "description": "Laptop purchase",
+    "total": 799.99
+}
+```
+
+Incorrect customer:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/customers/2/orders/101"
+```
+
+Expected response:
+
+HTTP 404 Not Found
+
+The endpoint verifies resource ownership using the
+supplied customer ID. Production applications would
+also require authentication and authorization.
+
+### 4. Combine Path Variables and Query Parameters
+
+GET /api/products/{id}/category/matches
+
+Checks whether a specific product belongs to
+the requested category.
+
+| Parameter | Location | Type | Required |
+|---|---|---|---|
+| id | Path | Long | Yes |
+| category | Query | String | Yes |
+
+Matching category:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/1/category/matches?category=Electronics"
+```
+
+Expected response: HTTP 200, true.
+
+Nonmatching category:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/1/category/matches?category=Furniture"
+```
+
+Expected response: HTTP 200, false.
+
+Nonexistent products return HTTP 404.
+Missing or blank categories return HTTP 400.
+
+### 5. Partially Update a Product
+
+PATCH /api/products/{id}
+
+Updates only the supplied product fields without
+overwriting existing information.
+
+The endpoint uses a ProductPatchRequest DTO.
+
+| Parameter | Location | Type | Required |
+|---|---|---|---|
+| id | Path | Long | Yes |
+| name | JSON Body | String | No |
+| category | JSON Body | String | No |
+| price | JSON Body | BigDecimal | No |
+| stockQuantity | JSON Body | Integer | No |
+
+The JSON request body is required.
+Individual fields are optional.
+Omitted or null fields remain unchanged.
+
+Example: Update only the price.
+
+```powershell
+curl.exe --% -i -X PATCH http://localhost:8080/api/products/1 -H "Content-Type: application/json" -d "{\"price\":599.99}"
+```
+
+Expected response:
+
+HTTP 200 OK
+
+```json
+{
+    "id": 1,
+    "name": "Laptop",
+    "category": "Electronics",
+    "price": 599.99,
+    "stockQuantity": 10
+}
+```
+
+Verify the database update:
+
+```powershell
+curl.exe -i "http://localhost:8080/api/products/1"
+```
+
+Validation failure example:
+
+```powershell
+curl.exe --% -i -X PATCH http://localhost:8080/api/products/1 -H "Content-Type: application/json" -d "{\"price\":-50}"
+```
+
+Expected response:
+
+HTTP 400 Bad Request
+
+```text
+Price cannot be negative.
+```
+
+Negative stock quantities, blank names, and blank
+categories are also rejected.
+
+Nonexistent products return HTTP 404 Not Found.
+
+## HTTP Status Codes
+
+| Status | Meaning |
+|---|---|
+| 200 | Successful request |
+| 201 | Resource created |
+| 204 | Resource deleted successfully |
+| 400 | Invalid request parameters or body |
+| 404 | Requested resource not found |
+
+## Sample Customer Orders
+
+| Order ID | Customer ID | Description | Total |
+|---|---|---|---|
+| 101 | 1 | Laptop purchase | 799.99 |
+| 102 | 1 | Headphones purchase | 89.99 |
+| 103 | 2 | Monitor purchase | 249.99 |
+| 104 | 3 | Office chair purchase | 199.99 |
+
+## Manual Testing Results
+
+| Test | Result |
+|---|---|
+| Retrieve product category | Passed |
+| Retrieve nonexistent product category | Passed |
+| Search by category and maximum price | Passed |
+| Search using default maximum price | Passed |
+| Reject negative maximum price | Passed |
+| Reject missing required category | Passed |
+| Search with no matching results | Passed |
+| Retrieve valid customer order | Passed |
+| Reject incorrect customer ownership | Passed |
+| Retrieve nonexistent order | Passed |
+| Combine path and query parameters | Passed |
+| PATCH individual field | Passed |
+| PATCH multiple fields | Passed |
+| PATCH stock quantity to zero | Passed |
+| Reject negative product price | Passed |
+| PATCH nonexistent product | Passed |
+| Verify database changes | Passed |
+
+## Testing Evidence
+
+Screenshots demonstrating successful API requests,
+validation failures, and HTTP status codes are
+available in the [evidence folder](./evidence).
+
+## Concepts Demonstrated
+
+- REST API development
+- Path variables
+- Multiple path variables
+- Query parameters
+- Optional parameters and default values
+- JSON request bodies
+- Partial resource updates
+- Data Transfer Objects
+- Input validation
+- HTTP response status codes
+- Constructor dependency injection
+- Spring Data JPA derived queries
+- Transaction management
+- Database initialization
+- Git feature branching
+- Layered application architecture
+
+## Lessons Learned
+
+This assignment demonstrates how Spring Boot
+processes incoming HTTP requests and translates
+request parameters into application logic.
+
+It also demonstrates how DTOs support partial
+updates without overwriting unrelated database
+fields.
+
+The project reinforced the importance of input
+validation, resource ownership checks, appropriate
+HTTP responses, and separation of responsibilities.
+
+## Future Improvements
+
+- Automated integration testing
+- PostgreSQL database integration
+- Spring Security authentication and authorization
+- OpenAPI and Swagger documentation
+- Docker containerization
+- GitHub Actions CI/CD
+- AWS cloud deployment
