@@ -10,11 +10,11 @@ import com.example.productapi.repository.ProductRepository;
 // Spring annotations.
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.example.productapi.dto.ProductPatchRequest;
 // Standard Java collection classes.
 import java.util.List;
 import java.util.Optional;
-
+import java.math.BigDecimal;
 // Registers this class as a Spring-managed
 // service component.
 //
@@ -192,5 +192,116 @@ public class ProductService {
         productRepository.delete(product.get());
 
         return true;
+    }
+    // =========================================
+// GET PRODUCT CATEGORY BY ID
+// Assignment 4
+// =========================================
+
+// Retrieves only the category of a product
+// rather than returning the entire product.
+//
+// Optional allows us to handle situations
+// where the requested product does not exist.
+
+    public Optional<String> getProductCategory(Long id) {
+
+        // Search the database for a product
+        // matching the supplied ID.
+
+        Optional<Product> product =
+                productRepository.findById(id);
+
+        // If the product exists, extract its category.
+        // Otherwise, return an empty Optional.
+
+        return product.map(Product::getCategory);
+    }
+    // =========================================
+// SEARCH PRODUCTS
+// Assignment 4
+// =========================================
+
+// Accepts a product category and maximum price.
+//
+// Passes both parameters to the repository,
+// which searches our H2 database and returns
+// a list of matching products.
+
+    public List<Product> searchProducts(
+            String category,
+            BigDecimal maxPrice) {
+
+        return productRepository
+                .findByCategoryIgnoreCaseAndPriceLessThanEqual(
+                        category,
+                        maxPrice
+                );
+    }
+    // =========================================
+// PARTIALLY UPDATE A PRODUCT
+// Assignment 4
+// =========================================
+
+// Updates only the fields that the
+// client supplied in the PATCH request.
+
+    @Transactional
+    public Optional<Product> patchProduct(
+            Long id,
+            ProductPatchRequest request) {
+
+        // Search for the existing product.
+
+        Optional<Product> product =
+                productRepository.findById(id);
+
+        // Return an empty Optional if the
+        // requested product does not exist.
+
+        if (product.isEmpty()) {
+            return Optional.empty();
+        }
+
+        // Retrieve the existing Product object.
+
+        Product existingProduct = product.get();
+
+        // Update the name only if supplied.
+
+        if (request.getName() != null) {
+            existingProduct.setName(request.getName());
+        }
+
+        // Update the category only if supplied.
+
+        if (request.getCategory() != null) {
+            existingProduct.setCategory(
+                    request.getCategory()
+            );
+        }
+
+        // Update the price only if supplied.
+
+        if (request.getPrice() != null) {
+            existingProduct.setPrice(request.getPrice());
+        }
+
+        // Update the stock quantity only if supplied.
+
+        if (request.getStockQuantity() != null) {
+            existingProduct.setStockQuantity(
+                    request.getStockQuantity()
+            );
+        }
+
+        // Save the updated product to the database.
+
+        Product savedProduct =
+                productRepository.save(existingProduct);
+
+        // Return the updated product.
+
+        return Optional.of(savedProduct);
     }
 }
